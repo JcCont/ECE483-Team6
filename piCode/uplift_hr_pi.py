@@ -25,7 +25,7 @@ REG_PART_ID       = 0xFF  # Expected: 0x15
 
 SAMPLE_RATE       = 100   # 100 Hz
 BUFFER_SIZE       = 300   # 3-second sliding window
-FINGER_THRESHOLD  = 40000 # Minimum raw IR count for finger presence
+FINGER_THRESHOLD  = 20000 # Lowered from 40000 to 20000 for tricep/skin contact
 
 class MAX30102:
     def __init__(self, bus_number=1):
@@ -46,8 +46,9 @@ class MAX30102:
     def setup(self):
         self.bus.write_byte_data(MAX30102_ADDR, REG_FIFO_CONFIG, 0x5F)
         self.bus.write_byte_data(MAX30102_ADDR, REG_SPO2_CONFIG, 0x27)
-        self.bus.write_byte_data(MAX30102_ADDR, REG_LED1_PA, 0x3F)  # ~12.5mA
-        self.bus.write_byte_data(MAX30102_ADDR, REG_LED2_PA, 0x3F)
+        # Increased LED power from 0x3F (~12.5mA) to 0x7F (~25mA) for tricep tissue penetration
+        self.bus.write_byte_data(MAX30102_ADDR, REG_LED1_PA, 0x7F)
+        self.bus.write_byte_data(MAX30102_ADDR, REG_LED2_PA, 0x7F)
         self.bus.write_byte_data(MAX30102_ADDR, REG_MODE_CONFIG, 0x03)
         self.bus.write_byte_data(MAX30102_ADDR, REG_FIFO_WR_PTR, 0x00)
         self.bus.write_byte_data(MAX30102_ADDR, REG_OVF_COUNTER, 0x00)
@@ -84,7 +85,8 @@ def remove_dc_trend(signal_data, window_size=25):
     return dc_removed
 
 
-def smooth_signal(signal_data, window_size=5):
+def smooth_signal(signal_data, window_size=9):
+    """Increased from 5 to 9 samples to flatten secondary dicrotic notch peaks."""
     smoothed = []
     half_w = window_size // 2
     n = len(signal_data)
@@ -103,7 +105,7 @@ def process_bio_metrics(red_buf, ir_buf):
     mean_red = sum(red_list) / len(red_list)
 
     if mean_ir < FINGER_THRESHOLD:
-        return None, None, "No finger detected"
+        return None, None, "No body contact detected"
 
     ac_red = max(red_list) - min(red_list)
     ac_ir  = max(ir_list)  - min(ir_list)
@@ -116,14 +118,17 @@ def process_bio_metrics(red_buf, ir_buf):
     spo2 = max(80.0, min(100.0, spo2))
 
     ir_ac = remove_dc_trend(ir_list, window_size=25)
-    ir_filtered = smooth_signal(ir_ac, window_size=5)
+    ir_filtered = smooth_signal(ir_ac, window_size=9)
 
     avg_ac = sum(ir_filtered) / len(ir_filtered)
     var_ac = sum((x - avg_ac) ** 2 for x in ir_filtered) / len(ir_filtered)
     std_ac = math.sqrt(var_ac)
 
-    peak_threshold = avg_ac + (0.4 * std_ac)
-    min_dist_samples = int(SAMPLE_RATE * (60.0 / 180.0))
+    # Raised from 0.4 to 0.65 * std_ac to prevent double-counting (150 BPM issue)
+    peak_threshold = avg_ac + (0.65 * std_ac)
+
+    # Enforce 400ms refractory period (150 BPM ceiling instead of 180 BPM)
+    min_dist_samples = int(SAMPLE_RATE * (60.0 / 150.0))
     max_dist_samples = int(SAMPLE_RATE * (60.0 / 35.0))
 
     peaks = []
@@ -191,7 +196,7 @@ def sensor_worker():
 
                 current_bpm = int(round(filtered_bpm))
                 current_spo2 = int(round(filtered_spo2))
-            elif status == "No finger detected":
+            elif status == "No body contact detected":
                 filtered_bpm = None
                 filtered_spo2 = None
                 current_bpm = 0
@@ -204,7 +209,6 @@ def sensor_worker():
 # 2. BLE BLUEZERO SERVER SETUP
 # ==========================================
 
-# Standard Heart Rate Service & Characteristic UUIDs
 HR_SERVICE_UUID = '0000180d-0000-1000-8000-00805f9b34fb'
 HR_CHAR_UUID    = '00002a37-0000-1000-8000-00805f9b34fb'
 
@@ -229,30 +233,25 @@ def hr_notify_callback(notifying, characteristic):
 
 
 if __name__ == '__main__':
-    # 1. Start background sensor acquisition thread
     sensor_thread = threading.Thread(target=sensor_worker, daemon=True)
     sensor_thread.start()
 
-    # 2. Automatically resolve local Bluetooth adapter MAC
     adapters = list(adapter.Adapter.available())
     if not adapters:
         raise RuntimeError("No Bluetooth adapter found. Ensure bluetooth service is active.")
     adapter_address = adapters[0].address
 
-    # 3. Create BLE Peripheral using 'local_name'
     uplift_peripheral = peripheral.Peripheral(
         adapter_address,
         local_name='Uplift HR'
     )
 
-    # 4. Add Heart Rate Service
     uplift_peripheral.add_service(
         srv_id=1,
         uuid=HR_SERVICE_UUID,
         primary=True
     )
 
-    # 5. Add Heart Rate Characteristic
     uplift_peripheral.add_characteristic(
         srv_id=1,
         chr_id=1,
