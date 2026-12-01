@@ -567,6 +567,48 @@ header.top {
   color: var(--muted);
   margin: 10px 0 0;
 }
+/* water intake */
+.water-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.water-bar {
+  margin-top: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--calm-soft);
+  overflow: hidden;
+}
+.water-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--drop-bot), var(--calm));
+  transition: width 0.4s ease;
+}
+.water-form {
+  margin-top: 10px;
+  align-items: center;
+}
+.water-form input[type="number"] {
+  width: 90px;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  transform: none;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 .notice {
   background: var(--sun-soft);
   border-color: transparent;
@@ -772,6 +814,133 @@ canvas {
   color: var(--accent);
   background: var(--sun-soft);
   font-weight: 700;
+}
+
+/* distance after a workout */
+.dist-form {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--calm-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dist-q {
+  display: block;
+  color: var(--ink);
+  font-weight: 700;
+}
+.dist-q span {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--muted);
+}
+.dist-form input[type="number"] {
+  width: 90px;
+  background: var(--surface);
+}
+.unit {
+  font-size: 14px;
+  color: var(--muted);
+  margin-right: 4px;
+}
+
+/* daily goals */
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.card-head .label {
+  margin: 0;
+}
+.dg-bar {
+  margin-top: 10px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--tint);
+  overflow: hidden;
+}
+.dg-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+.checklist {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.checklist li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+}
+.checklist li:first-child {
+  border-top: 0;
+}
+.checklist label {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 15px;
+  gap: 12px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+.checklist input[type="checkbox"] {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.checklist li.done span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.dg-del {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+  padding: 4px 8px;
+}
+.dg-del:hover {
+  color: var(--z4);
+  transform: none;
+}
+.dg-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.dg-in {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--tint);
+  color: var(--ink);
+}
+.dg-in:focus-visible {
+  outline: 2px solid var(--calm);
+  outline-offset: 2px;
+}
+.wins .ic {
+  font-size: 18px;
 }
 
 /* progress */
@@ -995,6 +1164,38 @@ canvas {
   color: var(--ink);
   min-width: 0;
   text-align: right;
+}
+.type-pick {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.type-select {
+  font: inherit;
+  font-weight: 700;
+  font-size: 15px;
+  width: 100%;
+  padding: 10px 40px 10px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  color: var(--ink);
+  cursor: pointer;
+  appearance: none;
+  background: var(--tint)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a8ab0' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 14px center / 18px;
+}
+.type-select:hover {
+  border-color: var(--calm);
+}
+.type-select:focus-visible {
+  outline: 2px solid var(--calm);
+  outline-offset: 2px;
+}
+.type-select:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 select.set-in {
   padding-right: 4px;
