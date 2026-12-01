@@ -179,17 +179,157 @@ const TYPES = {
     target: 168,
     color: "var(--z4)",
   },
+  swim: {
+    name: "Swim",
+    short: "swim",
+    plural: "swims",
+    verb: "swimming",
+    target: 135,
+    color: "var(--z3)",
+  },
+  dance: {
+    name: "Dance",
+    short: "dance",
+    plural: "dance sessions",
+    verb: "dancing",
+    target: 125,
+    color: "var(--z2)",
+  },
+  strength: {
+    name: "Strength",
+    short: "lift",
+    plural: "strength sessions",
+    verb: "lifting",
+    target: 115,
+    color: "var(--z2)",
+  },
+  hike: {
+    name: "Hike",
+    short: "hike",
+    plural: "hikes",
+    verb: "hiking",
+    target: 120,
+    color: "var(--z2)",
+  },
+  row: {
+    name: "Rowing",
+    short: "row",
+    plural: "rows",
+    verb: "rowing",
+    target: 140,
+    color: "var(--z3)",
+  },
+  elliptical: {
+    name: "Elliptical",
+    short: "elliptical",
+    plural: "elliptical sessions",
+    verb: "gliding",
+    target: 130,
+    color: "var(--z3)",
+  },
+  jumprope: {
+    name: "Jump rope",
+    short: "jump rope",
+    plural: "jump rope sessions",
+    verb: "jumping rope",
+    target: 160,
+    color: "var(--z4)",
+  },
+  kickbox: {
+    name: "Kickboxing",
+    short: "kickboxing",
+    plural: "kickboxing sessions",
+    verb: "kickboxing",
+    target: 155,
+    color: "var(--z4)",
+  },
+  pilates: {
+    name: "Pilates",
+    short: "Pilates",
+    plural: "Pilates sessions",
+    verb: "Pilates",
+    target: 100,
+    color: "var(--z1)",
+  },
+  basketball: {
+    name: "Basketball",
+    short: "basketball",
+    plural: "basketball games",
+    verb: "playing basketball",
+    target: 150,
+    color: "var(--z4)",
+  },
+  soccer: {
+    name: "Soccer",
+    short: "soccer",
+    plural: "soccer games",
+    verb: "playing soccer",
+    target: 150,
+    color: "var(--z4)",
+  },
+  tennis: {
+    name: "Tennis",
+    short: "tennis",
+    plural: "tennis matches",
+    verb: "playing tennis",
+    target: 135,
+    color: "var(--z3)",
+  },
+  climb: {
+    name: "Climbing",
+    short: "climb",
+    plural: "climbs",
+    verb: "climbing",
+    target: 130,
+    color: "var(--z3)",
+  },
 };
 // Example history so the suggestions have something to learn from (daysAgo 0 = today)
+// dist = miles (optional, only for distance workouts)
 const EXAMPLE = [
-  { daysAgo: 1, type: "jog", min: 25, avg: 150, vig: 12 },
-  { daysAgo: 2, type: "walk", min: 30, avg: 104, vig: 0 },
-  { daysAgo: 4, type: "walk", min: 30, avg: 106, vig: 0 },
-  { daysAgo: 5, type: "walk", min: 25, avg: 109, vig: 0 },
-  { daysAgo: 8, type: "walk", min: 20, avg: 112, vig: 0 },
+  { daysAgo: 1, type: "jog", min: 25, avg: 150, vig: 12, dist: 2.5 },
+  { daysAgo: 2, type: "walk", min: 30, avg: 104, vig: 0, dist: 1.65 },
+  { daysAgo: 4, type: "walk", min: 30, avg: 106, vig: 0, dist: 1.6 },
+  { daysAgo: 5, type: "walk", min: 25, avg: 109, vig: 0, dist: 1.3 },
+  { daysAgo: 6, type: "jog", min: 26, avg: 154, vig: 14, dist: 2.4 },
+  { daysAgo: 8, type: "walk", min: 20, avg: 112, vig: 0, dist: 1 },
   { daysAgo: 9, type: "stretch", min: 15, avg: 80, vig: 0 },
 ];
-let history = EXAMPLE.map((s) => ({ ...s, example: true }));
+// Workouts the user actually finished are saved with a timestamp (ts)
+const startOfDay = (t) => new Date(t).setHours(0, 0, 0, 0);
+const daysSince = (ts) =>
+  Math.round((startOfDay(Date.now()) - startOfDay(ts)) / 864e5);
+let savedWorkouts = [];
+try {
+  savedWorkouts = JSON.parse(localStorage.getItem("hmWorkouts") || "[]");
+  if (!Array.isArray(savedWorkouts)) savedWorkouts = [];
+} catch (e) {}
+function saveWorkouts() {
+  try {
+    localStorage.setItem(
+      "hmWorkouts",
+      JSON.stringify(
+        history
+          .filter((s) => !s.example)
+          .map(({ ts, type, min, avg, vig, dist }) => ({
+            ts,
+            type,
+            min,
+            avg,
+            vig,
+            dist,
+          })),
+      ),
+    );
+  } catch (e) {}
+}
+const realWorkouts = () =>
+  savedWorkouts
+    .filter((s) => TYPES[s.type])
+    .map((s) => ({ ...s, daysAgo: daysSince(s.ts) }));
+let history = EXAMPLE.map((s) => ({ ...s, example: true })).concat(
+  realWorkouts(),
+);
 
 // ---------- profile from the setup questions ----------
 let profile = null;
@@ -268,7 +408,8 @@ function suggest() {
     p = profile;
   if (!p) return s;
   const careful = cautionList(p).length > 0;
-  const allowed = (k) => !careful || (k !== "jog" && k !== "hiit");
+  const intense = ["jog", "hiit", "jumprope", "kickbox", "basketball", "soccer"];
+  const allowed = (k) => !careful || !intense.includes(k);
   const likes = p.likes?.length ? p.likes : Object.keys(TYPES);
   const near = {
     stretch: ["stretch", "walk"],
@@ -276,6 +417,19 @@ function suggest() {
     cycle: ["cycle", "walk", "jog"],
     jog: ["jog", "cycle", "walk"],
     hiit: ["hiit", "jog", "cycle"],
+    swim: ["swim", "cycle", "walk"],
+    dance: ["dance", "walk", "cycle"],
+    strength: ["strength", "stretch", "walk"],
+    hike: ["hike", "walk", "cycle"],
+    row: ["row", "cycle", "swim"],
+    elliptical: ["elliptical", "cycle", "walk"],
+    jumprope: ["jumprope", "hiit", "jog", "walk"],
+    kickbox: ["kickbox", "hiit", "dance", "walk"],
+    pilates: ["pilates", "stretch", "walk"],
+    basketball: ["basketball", "soccer", "jog", "walk"],
+    soccer: ["soccer", "basketball", "jog", "walk"],
+    tennis: ["tennis", "dance", "walk"],
+    climb: ["climb", "strength", "hike", "walk"],
   };
   let t = s.type,
     note = "";
@@ -347,15 +501,95 @@ function baseSuggest() {
     why: "Keep your momentum going!",
   };
 }
+// ---------- improvement insights ----------
+// Workouts where you can enter a distance (in miles) to track pace
+const DIST_TYPES = ["walk", "jog", "cycle", "hike", "row", "swim", "elliptical"];
+const pace = (s) => (s.dist > 0 ? s.min / s.dist : null); // minutes per mile
+const fmtPace = (p) => {
+  const t = Math.round(p * 60);
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+};
+const whenText = (d) =>
+  d === 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`;
+const newestFirst = (a, b) => a.daysAgo - b.daysAgo || (b.ts || 0) - (a.ts || 0);
+// Compares each workout type's latest session with the one before it
+// (and with older ones for longer trends). Newest wins first.
+function insights() {
+  const byType = {};
+  [...history]
+    .sort(newestFirst)
+    .forEach((s) => (byType[s.type] = byType[s.type] || []).push(s));
+  const out = [];
+  Object.entries(byType).forEach(([k, list]) => {
+    if (list.length < 2) return;
+    const cur = list[0],
+      prev = list[1],
+      T = TYPES[k],
+      when = whenText(cur.daysAgo);
+    const add = (kind, rank, title, detail, line) =>
+      out.push({ kind, rank, type: k, ref: cur, daysAgo: cur.daysAgo, title, detail, say: line });
+    const pc = pace(cur),
+      pp = pace(prev);
+    const sameOrFaster = !pc || !pp || pc <= pp + 0.05;
+    if (pc && pp && pc < pp - 0.05) {
+      const secs = Math.round((pp - pc) * 60);
+      const speed = k === "cycle";
+      add(
+        "pace",
+        1,
+        speed ? `Faster ${T.short}` : "Faster mile",
+        speed
+          ? `${(60 / pc).toFixed(1)} mph vs ${(60 / pp).toFixed(1)} mph last time`
+          : `${fmtPace(pc)}/mi vs ${fmtPace(pp)}/mi last time (${secs} sec faster)`,
+        speed
+          ? `Great job! You rode faster ${when}!`
+          : `Great job! Faster mile on your ${T.short} ${when}!`,
+      );
+    }
+    if (cur.dist && prev.dist && cur.dist - prev.dist >= 0.15)
+      add(
+        "farther",
+        3,
+        "Went farther",
+        `${cur.dist} mi vs ${prev.dist} mi last time`,
+        `You went ${+(cur.dist - prev.dist).toFixed(2)} mi farther ${when}. Awesome!`,
+      );
+    const dHr = prev.avg - cur.avg;
+    if (dHr >= 3 && cur.min >= prev.min * 0.9 && sameOrFaster)
+      add(
+        "hr",
+        2,
+        "Same work, lower heart rate",
+        `Avg ${cur.avg} BPM vs ${prev.avg} BPM. Your heart is getting stronger!`,
+        `Your heart rate was ${dHr} BPM lower on your ${T.short} ${when}. You're getting stronger!`,
+      );
+    else if (list.length >= 3) {
+      // slower trend: compare with the oldest session of this type
+      const old = list[list.length - 1],
+        dTrend = old.avg - cur.avg;
+      if (dTrend >= 4 && cur.min >= old.min * 0.9)
+        add(
+          "trend",
+          4,
+          "Heart rate trending down",
+          `Avg ${cur.avg} BPM now vs ${old.avg} BPM over your last ${list.length} ${T.plural}.`,
+          `Your ${T.short} heart rate is down ${dTrend} BPM. You're getting fitter!`,
+        );
+    }
+    if (cur.min - prev.min >= 5)
+      add(
+        "longer",
+        5,
+        "Kept going longer",
+        `${cur.min} min vs ${prev.min} min last time`,
+        `${cur.min - prev.min} more minutes ${when}. Look at that stamina!`,
+      );
+  });
+  return out.sort((a, b) => a.daysAgo - b.daysAgo || a.rank - b.rank);
+}
 function improvement() {
-  const w = history
-    .filter((s) => s.type === "walk")
-    .sort((a, b) => b.daysAgo - a.daysAgo);
-  if (w.length < 2) return null;
-  const d = w[0].avg - w[w.length - 1].avg;
-  return d >= 4
-    ? `Walking heart rate down ${d} BPM. You're getting fitter!`
-    : null;
+  const top = insights()[0];
+  return top ? `${top.title}: ${top.detail}` : null;
 }
 
 // ---------- live state ----------
@@ -513,24 +747,35 @@ function notice(t) {
 
 // ---------- sessions ----------
 let chosen = "walk";
-$("typePick").innerHTML = Object.entries(TYPES)
-  .map(([k, t]) => `<button data-t="${k}">${t.name}</button>`)
+// Dropdown groups (every key in TYPES should appear in exactly one group)
+const TYPE_GROUPS = {
+  Cardio: ["walk", "jog", "cycle", "swim", "hike", "row", "elliptical", "jumprope"],
+  "Strength & intervals": ["strength", "hiit", "kickbox"],
+  "Mind & body": ["stretch", "pilates"],
+  "Sports & fun": ["dance", "basketball", "soccer", "tennis", "climb"],
+};
+$("typePick").innerHTML = Object.entries(TYPE_GROUPS)
+  .map(
+    ([g, keys]) =>
+      `<optgroup label="${g}">${keys
+        .filter((k) => TYPES[k])
+        .map((k) => `<option value="${k}">${TYPES[k].name}</option>`)
+        .join("")}</optgroup>`,
+  )
   .join("");
 function choose(k) {
   chosen = k;
-  document
-    .querySelectorAll("#typePick button")
-    .forEach((b) => b.classList.toggle("on", b.dataset.t === k));
+  $("typePick").value = k;
   if (!session) $("sessTitle").textContent = TYPES[k].name;
 }
-document.querySelectorAll("#typePick button").forEach((b) =>
-  b.addEventListener("click", () => {
-    if (!session) choose(b.dataset.t);
-  }),
-);
+$("typePick").addEventListener("change", () => {
+  if (!session) choose($("typePick").value);
+});
 
 function startSession(type) {
   choose(type);
+  pendingDist = null;
+  $("distForm").hidden = true;
   session = { type, secs: 0, samples: [], z: [0, 0, 0, 0] };
   target = TYPES[type].target;
   $("sessLabel").textContent = "In progress";
@@ -539,6 +784,7 @@ function startSession(type) {
   $("timer").textContent = source === "demo" ? "0 min" : "0:00";
   $("sessBtn").textContent = "Finish workout";
   $("sessBtn").classList.add("stop");
+  $("typePick").disabled = true;
   say(
     mix(
       "Let's do this!",
@@ -553,6 +799,7 @@ function endSession() {
   target = 70;
   $("sessBtn").textContent = "Start workout";
   $("sessBtn").classList.remove("stop");
+  $("typePick").disabled = false;
   $("sessLabel").textContent = "Ready when you are";
   $("timer").textContent = source === "demo" ? "0 min" : "0:00";
   if (s.samples.length < 3) {
@@ -564,13 +811,49 @@ function endSession() {
   const avg = Math.round(
     s.samples.reduce((a, b) => a + b, 0) / s.samples.length,
   );
-  history.push({ daysAgo: 0, type: s.type, min, avg, vig, fresh: true });
+  const entry = {
+    ts: Date.now(),
+    daysAgo: 0,
+    type: s.type,
+    min,
+    avg,
+    vig,
+    fresh: true,
+  };
+  history.push(entry);
+  saveWorkouts();
   $("statLabel").textContent = "Last workout";
   celebrateUntil = Date.now() + 6000;
-  say(endLine(min, TYPES[s.type].verb));
+  const win = insights().find((i) => i.ref === entry);
+  say(win ? win.say : endLine(min, TYPES[s.type].verb));
   act("thumbs", 2200);
   renderAll();
+  if (DIST_TYPES.includes(s.type)) {
+    pendingDist = entry;
+    $("distIn").value = "";
+    $("distForm").hidden = false;
+  }
 }
+// optional distance after a distance workout, so pace can be tracked
+let pendingDist = null;
+$("distForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const v = Math.round(+$("distIn").value * 100) / 100;
+  if (!pendingDist || !(v > 0 && v <= 200)) return;
+  pendingDist.dist = v;
+  const entry = pendingDist;
+  pendingDist = null;
+  $("distForm").hidden = true;
+  saveWorkouts();
+  renderAll();
+  const win = insights().find((i) => i.ref === entry);
+  say(win ? win.say : `${v} miles logged. Nice work!`);
+  act(win ? "thumbs" : "wave", 2000);
+});
+$("distSkip").addEventListener("click", () => {
+  pendingDist = null;
+  $("distForm").hidden = true;
+});
 $("sessBtn").addEventListener("click", () =>
   session ? endSession() : startSession(chosen),
 );
@@ -619,13 +902,24 @@ function renderAll() {
   $("pickBonus").hidden = !imp;
   if (imp) $("pickBonus").textContent = "✦ " + imp;
 
-  const h = [...history].sort((a, b) => a.daysAgo - b.daysAgo);
+  const wins = insights();
+  $("winsEmpty").hidden = wins.length > 0;
+  const winIcon = { pace: "⚡", farther: "➜", hr: "♥", trend: "♥", longer: "⏱" };
+  $("wins").innerHTML = wins
+    .slice(0, 6)
+    .map(
+      (i) => `<li><span class="ic" style="background:${TYPES[i.type].color}" aria-hidden="true">${winIcon[i.kind]}</span>
+    <span class="tx"><b>${i.title}</b><span>${TYPES[i.type].name} · ${ago(i.daysAgo)}<br>${i.detail}</span></span></li>`,
+    )
+    .join("");
+
+  const h = [...history].sort(newestFirst);
   $("hist").innerHTML = h
     .map(
       (
         s,
       ) => `<li><span class="ic" style="background:${TYPES[s.type].color}">${TYPES[s.type].name[0]}</span>
-    <span class="tx"><b>${TYPES[s.type].name}</b><span>${ago(s.daysAgo)} · ${s.min} min · avg ${s.avg} BPM</span></span>
+    <span class="tx"><b>${TYPES[s.type].name}</b><span>${ago(s.daysAgo)} · ${s.min} min${s.dist ? ` · ${s.dist} mi` : ""} · avg ${s.avg} BPM</span></span>
     ${s.fresh ? '<span class="tag new">New</span>' : s.example ? '<span class="tag">Example</span>' : ""}</li>`,
     )
     .join("");
@@ -664,7 +958,18 @@ function renderAll() {
   const sum = week.reduce((a, w) => a + w.min, 0);
   const badges = [
     ["First splash", "Finished your first workout", history.length > 0],
-    ["Fitter heart", "Your walking heart rate went down", !!imp],
+    [
+      "Fitter heart",
+      "Same workout, lower heart rate",
+      wins.some((i) => i.kind === "hr" || i.kind === "trend"),
+      "Repeat a workout to unlock",
+    ],
+    [
+      "Speedy",
+      "Beat your pace from last time",
+      wins.some((i) => i.kind === "pace"),
+      "Log distance to unlock",
+    ],
     [
       "Hard worker",
       "10+ vigorous minutes in one workout",
@@ -794,6 +1099,18 @@ setInterval(() => {
     pickLine(zoneOf(hr)),
     "Drink some water!",
   ];
+  // recent improvements (last 3 days) get extra chances to be said
+  insights()
+    .filter((i) => i.daysAgo <= 3)
+    .slice(0, 2)
+    .forEach((i) => opts.push(i.say, i.say));
+  if (dg.day === todayKey()) {
+    const left = dg.goals.filter((g) => !dg.done.includes(g.id)).length;
+    if (left && dg.goals.length)
+      opts.push(
+        `${left} goal${left > 1 ? "s" : ""} left on your list today. You've got this!`,
+      );
+  }
   if (profile)
     profile.goals.forEach((g) => opts.push(mix(goalTips[g], longTips[g], 0.4)));
   if (lateNight())
@@ -823,6 +1140,203 @@ document.querySelectorAll("#mood button").forEach((b) =>
     setMood(zoneOf(hr));
   }),
 );
+
+// ---------- water intake (stored per day on this device) ----------
+let WATER_GOAL = 64; // fl oz, changeable in Settings
+try {
+  const g = +localStorage.getItem("hmWaterGoal");
+  if (g >= 8 && g <= 200) WATER_GOAL = g;
+} catch (e) {}
+const todayKey = () => new Date().toDateString();
+let water = { day: todayKey(), unit: "oz", log: [] };
+try {
+  const saved = JSON.parse(localStorage.getItem("hmWater") || "null");
+  if (
+    saved &&
+    saved.day === todayKey() &&
+    saved.unit === "oz" &&
+    Array.isArray(saved.log)
+  )
+    water = saved;
+} catch (e) {}
+const waterTotal = () => water.log.reduce((a, b) => a + b, 0);
+function renderWater() {
+  const ml = waterTotal(),
+    pct = Math.min(100, Math.round((ml / WATER_GOAL) * 100));
+  $("waterMl").textContent = ml;
+  $("waterGoalText").textContent = `/ ${WATER_GOAL} oz`;
+  $("waterPct").textContent = pct + "%";
+  $("waterFill").style.width = pct + "%";
+  $("waterBar").setAttribute("aria-valuenow", pct);
+  $("waterUndo").disabled = !water.log.length;
+  $("waterNote").textContent =
+    ml >= WATER_GOAL
+      ? "Goal reached! Nice job staying hydrated."
+      : ml
+        ? `${WATER_GOAL - ml} oz to go today.`
+        : "Tap a button each time you drink. Resets every morning.";
+}
+function saveWater() {
+  try {
+    localStorage.setItem("hmWater", JSON.stringify(water));
+  } catch (e) {}
+}
+function addWater(ml) {
+  if (water.day !== todayKey()) water = { day: todayKey(), unit: "oz", log: [] };
+  const before = waterTotal();
+  water.log.push(ml);
+  saveWater();
+  renderWater();
+  if (before < WATER_GOAL && waterTotal() >= WATER_GOAL) {
+    act("thumbs", 2200);
+    say("You hit your water goal! I'm so proud of you!");
+  } else {
+    act("wave", 1400);
+    say(`+${ml} oz. Splash!`);
+  }
+}
+document
+  .querySelectorAll("#waterQuick button")
+  .forEach((b) => b.addEventListener("click", () => addWater(+b.dataset.oz)));
+$("waterForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const v = Math.round(+$("waterCustom").value);
+  if (v > 0 && v <= 100) {
+    addWater(v);
+    $("waterCustom").value = "";
+  }
+});
+$("waterUndo").addEventListener("click", () => {
+  water.log.pop();
+  saveWater();
+  renderWater();
+});
+$("setWaterGoal").value = WATER_GOAL;
+$("setWaterGoal").addEventListener("change", () => {
+  const g = Math.round(+$("setWaterGoal").value);
+  if (!(g >= 8 && g <= 200)) {
+    $("waterGoalNote").textContent =
+      "Please enter a goal between 8 and 200 oz.";
+    $("setWaterGoal").value = WATER_GOAL;
+    return;
+  }
+  WATER_GOAL = g;
+  $("setWaterGoal").value = g;
+  try {
+    localStorage.setItem("hmWaterGoal", String(g));
+  } catch (e) {}
+  renderWater();
+  $("waterGoalNote").textContent = `Daily water goal set to ${g} oz.`;
+});
+$("waterGoalLink").addEventListener("click", () => {
+  showPage("settings");
+  $("hydrationSettings").scrollIntoView({ behavior: "smooth", block: "center" });
+  $("setWaterGoal").focus({ preventScroll: true });
+});
+renderWater();
+
+// ---------- daily goals checklist (list is kept, checkmarks reset daily) ----------
+const GOAL_IDEAS = [
+  "Stretch for 10 minutes",
+  "Take a 20-minute walk",
+  "Hit my water goal",
+  "Get 8 hours of sleep",
+  "Eat a fruit or veggie",
+  "Take the stairs",
+];
+let dg = { goals: [], day: todayKey(), done: [] };
+try {
+  const saved = JSON.parse(localStorage.getItem("hmDailyGoals") || "null");
+  if (saved && Array.isArray(saved.goals)) dg = saved;
+} catch (e) {}
+function dgFreshDay() {
+  if (dg.day !== todayKey()) {
+    dg.day = todayKey();
+    dg.done = [];
+  }
+}
+function saveDg() {
+  try {
+    localStorage.setItem("hmDailyGoals", JSON.stringify(dg));
+  } catch (e) {}
+}
+const esc = (t) =>
+  t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+function renderDg() {
+  dgFreshDay();
+  const n = dg.goals.length,
+    done = dg.goals.filter((g) => dg.done.includes(g.id)).length;
+  $("dgEmpty").hidden = n > 0;
+  $("dgRepeat").hidden = n === 0;
+  $("dgCount").hidden = $("dgBarWrap").hidden = n === 0;
+  $("dgCount").textContent =
+    n && done === n ? "All done!" : `${done} of ${n} done`;
+  $("dgBar").style.width = n ? (done / n) * 100 + "%" : "0";
+  $("dgList").innerHTML = dg.goals
+    .map((g) => {
+      const on = dg.done.includes(g.id);
+      return `<li class="${on ? "done" : ""}"><label><input type="checkbox" data-id="${g.id}" ${on ? "checked" : ""}/><span>${esc(g.text)}</span></label><button type="button" class="dg-del" data-id="${g.id}" aria-label="Remove ${esc(g.text)}">×</button></li>`;
+    })
+    .join("");
+  const have = dg.goals.map((g) => g.text.toLowerCase());
+  $("dgIdeas").innerHTML = GOAL_IDEAS.filter(
+    (t) => !have.includes(t.toLowerCase()),
+  )
+    .slice(0, 4)
+    .map((t) => `<button type="button">+ ${t}</button>`)
+    .join("");
+}
+function addDg(text) {
+  text = text.trim();
+  if (!text || dg.goals.length >= 12) return;
+  dg.goals.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text });
+  saveDg();
+  renderDg();
+}
+$("dgForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  addDg($("dgIn").value);
+  $("dgIn").value = "";
+});
+$("dgIdeas").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b) addDg(b.textContent.replace(/^\+ /, ""));
+});
+$("dgList").addEventListener("change", (e) => {
+  const id = e.target.dataset.id;
+  if (!id) return;
+  dgFreshDay();
+  dg.done = dg.done.filter((x) => x !== id);
+  if (e.target.checked) dg.done.push(id);
+  saveDg();
+  renderDg();
+  if (!e.target.checked) return;
+  const left = dg.goals.filter((g) => !dg.done.includes(g.id)).length;
+  if (!left) {
+    act("thumbs", 2400);
+    celebrateUntil = Date.now() + 5000;
+    setMood(zoneOf(hr));
+    say("Every goal done today! I'm so proud of you!");
+  } else {
+    act("wave", 1400);
+    say(
+      mix(
+        "Checked off!",
+        `Nice! ${left} more goal${left > 1 ? "s" : ""} to go today.`,
+        0.6,
+      ),
+    );
+  }
+});
+$("dgList").addEventListener("click", (e) => {
+  const b = e.target.closest(".dg-del");
+  if (!b) return;
+  dg.goals = dg.goals.filter((g) => g.id !== b.dataset.id);
+  dg.done = dg.done.filter((x) => x !== b.dataset.id);
+  saveDg();
+  renderDg();
+});
+renderDg();
 
 // ---------- Bluetooth (standard Heart Rate Service 0x180D / 0x2A37) ----------
 $("connect").addEventListener("click", async () => {
@@ -877,7 +1391,10 @@ $("connect").addEventListener("click", async () => {
 });
 
 $("resetBtn").addEventListener("click", () => {
-  history = EXAMPLE.map((s) => ({ ...s, example: true }));
+  // restores the examples; workouts you really did are kept
+  history = EXAMPLE.map((s) => ({ ...s, example: true })).concat(
+    history.filter((s) => !s.example),
+  );
   renderAll();
   say("Fresh start!");
 });
@@ -953,8 +1470,13 @@ for (let i = 0; i < 40; i++) {
 }
 renderStats(series, [series.length, 0, 0, 0]);
 $("statLabel").textContent = "Right now";
-say(mix(`Hi, I'm ${buddy}!`, `Hi, I'm ${buddy}! ${pick.why}`, 0.4));
-act("wave", 2600);
+const recentWin = insights().find((i) => i.daysAgo <= 2);
+say(
+  recentWin
+    ? recentWin.say
+    : mix(`Hi, I'm ${buddy}!`, `Hi, I'm ${buddy}! ${pick.why}`, 0.4),
+);
+act(recentWin ? "thumbs" : "wave", 2600);
 startSim();
 
 // ---------- setup questions ----------
